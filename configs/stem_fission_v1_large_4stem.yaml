@@ -1,0 +1,15 @@
+audio:
+  chunk_size: 352800
+  hop_length: 441
+  num_channels: 2
+  sample_rate: 44100
+model:
+  name: v1-Large
+  passes: 3
+
+training:
+  instruments: [Vocals, Drums, Bass, Other]
+  target_instrument:
+inference:
+  dim_t: 801
+  num_overlap: 2
