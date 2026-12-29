@@ -6,15 +6,19 @@ one network that takes a chunk of the song and returns the stems.
 
 Precision: fp16 on CUDA, fp32 elsewhere. Meta's tool uses bf16, which GPUs before the RTX 30 series
 only emulate (about 25 times slower on an RTX 2080, with the same result).
+
+Memory: the separator's big layers treat every band or frame on its own, so they run in slices
+(``run_in_slices``). The arithmetic is the same and the peak is much lower.
 """
 import torch
 import torch.nn.functional as F
 from torch import nn
 
 from .encoder import AudioEncoder, EncoderConfig
-from .separator import Separator, SeparatorConfig
+from .separator import Separator, SeparatorConfig, SpectralAttention, TransformerBlock
 
 CHUNK_LENGTH = 8 * 44100
+SLICE_TOKENS = 32768         # tokens a separator layer works on at a time
 
 _LARGE = dict(stems=1, dim=512, heads=8, bands=256, spectral_dim=192, spectral_heads=8, feature_layers=33)
 
@@ -32,6 +36,24 @@ SPECS = {
         (("vocals",), ("drums",), ("bass",)),
     ),
 }
+
+
+def _sliced(forward, dim: int):
+    """``forward`` over slices of its input along ``dim``, whose entries do not depend on each other."""
+    def run(x, *args):
+        size = max(1, SLICE_TOKENS // x.shape[dim + 1])
+        if x.shape[dim] <= size:
+            return forward(x, *args)
+        return torch.cat([forward(part, *args) for part in x.split(size, dim)], dim)
+    return run
+
+
+def run_in_slices(model: nn.Module) -> None:
+    for module in model.modules():
+        if isinstance(module, TransformerBlock):        # [bands or frames, sequence, dim]
+            module.forward = _sliced(module.forward, 0)
+        elif isinstance(module, SpectralAttention):     # [batch, frames, keys, dim]
+            module.forward = _sliced(module.forward, 1)
 
 
 class StemFission(nn.Module):
@@ -56,6 +78,7 @@ class StemFission(nn.Module):
         with torch.device("meta"):          # the weights replace these tensors, see load_state_dict
             self.encoder = AudioEncoder(encoder)
             self.separators = nn.ModuleList(Separator(separator) for _ in groups)
+        run_in_slices(self.separators)
 
     def load_state_dict(self, state_dict, strict: bool = True, assign: bool = True):
         return super().load_state_dict(state_dict, strict=strict, assign=True)

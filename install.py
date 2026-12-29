@@ -2,10 +2,10 @@
 # requires-python = ">=3.10"
 # dependencies = ["torch>=2.6", "numpy"]
 # ///
-"""Installs Stem Fission v1-Large into Ultimate Vocal Remover 6.
+"""Installs Stem Fission into Ultimate Vocal Remover 6.
 
-    uv run install.py <UVR folder> [vocals | 4stem | all]     (default: vocals)
-    uv run install.py <UVR folder> code                       only the code, after a UVR update removed it
+    uv run install.py <UVR folder> [vocals | 4stem | small | all]     (default: vocals)
+    uv run install.py <UVR folder> code                               only the code, after a UVR update removed it
 """
 import argparse
 import hashlib
@@ -18,13 +18,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 URL = "https://huggingface.co/facebook/stem-fission/resolve/ae009a93ae9a4eeecc05568b55ce9f13056ca335/"
-ENCODER = ("stem-fission-v1-Large-encoder-8045edcd.pt", "8045edcdb23bb2c459b9a8ffc6d4654a3938d0bc255d7e64f1b551ba56318269")
+LARGE_ENCODER = ("stem-fission-v1-Large-encoder-8045edcd.pt", "8045edcdb23bb2c459b9a8ffc6d4654a3938d0bc255d7e64f1b551ba56318269")
 VOCALS = ("stem-fission-v1-Large-vocals-9b7b98a7.pt", "9b7b98a72ad7f755ece33f4487fbeaedb1675a5706ea5548097a0d4332ce6331")
 DRUMS = ("stem-fission-v1-Large-drums-d6cba0a7.pt", "d6cba0a7d0a549e09a0ade99a0e9678b76b4d3e05b6840b868324fe23a35fac2")
 BASS = ("stem-fission-v1-Large-bass-ebeedc44.pt", "ebeedc44bbda1b64a4640c20b218326ae4bb34ce2ac99e070b604f1d72b54f5d")
+SMALL_ENCODER = ("stem-fission-v1-Small-encoder-da2aaa09.pt", "da2aaa09c546e89a4cb7329797e0dc8c7430befb42652e62fe184f6b71b3ceee")
+SMALL = ("stem-fission-v1-Small-separator-967e9642.pt", "967e9642af28005e741453542be00846cccb0dbd58bff67c0164514f60ebcef3")
 MODELS = {                                              # the separators in the order the network expects
-    "vocals": ("stem_fission_v1_large_vocals", (VOCALS,)),
-    "4stem": ("stem_fission_v1_large_4stem", (VOCALS, DRUMS, BASS)),
+    "vocals": ("stem_fission_v1_large_vocals", LARGE_ENCODER, (VOCALS,)),
+    "4stem": ("stem_fission_v1_large_4stem", LARGE_ENCODER, (VOCALS, DRUMS, BASS)),
+    "small": ("stem_fission_v1_small", SMALL_ENCODER, (SMALL,)),
 }
 
 
@@ -59,10 +62,10 @@ def install_code(uvr: Path) -> None:
     print("code installed in", uvr / "uvr6")
 
 
-def install_model(uvr: Path, downloads: Path, name: str, separators) -> None:
+def install_model(uvr: Path, downloads: Path, name: str, encoder, separators) -> None:
     import torch
 
-    parts = [("encoder.", fetch(downloads, *ENCODER))]
+    parts = [("encoder.", fetch(downloads, *encoder))]
     parts += [(f"separators.{i}.", fetch(downloads, *file)) for i, file in enumerate(separators)]
     print("merging", name, flush=True)
     state = {}
@@ -86,7 +89,7 @@ def install_model(uvr: Path, downloads: Path, name: str, separators) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Installs Stem Fission v1-Large into Ultimate Vocal Remover 6.")
+    parser = argparse.ArgumentParser(description="Installs Stem Fission into Ultimate Vocal Remover 6.")
     parser.add_argument("uvr", type=Path, help="the folder UVR 6 is installed in")
     parser.add_argument("what", nargs="?", default="vocals", choices=[*MODELS, "all", "code"])
     args = parser.parse_args()
