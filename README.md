@@ -4,6 +4,12 @@ Run Meta's [Stem Fission](https://github.com/facebookresearch/stem-fission) insi
 
 This is an unofficial add-on. It isn't made or supported by Meta or the UVR team.
 
+## Run it in Colab
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TherealloBot/uvr6-stem-fission/blob/main/stem_fission_colab.ipynb)
+
+No UVR or GPU needed. Run the cell, open the `gradio.live` link and drop your songs in.
+
 ## Install
 
 You need UVR 6 on Windows with an NVIDIA GPU, and [uv](https://docs.astral.sh/uv/getting-started/installation/) to run the installer. Other setups are untested.
